@@ -258,7 +258,9 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
 
     # Stage 2: TEAM_FORMED
     task.status = transition_status(task.status, TaskStatus.TEAM_FORMED)
+    prev_summary = dict(task.discovery_summary or {})
     task.discovery_summary = {
+        **({"operator_session_id": prev_summary["operator_session_id"]} if "operator_session_id" in prev_summary else {}),
         "coordinator": coord_res.selected,
         "analyst": analyst_res.selected,
         "analyst_alternatives": analyst_res.candidates,
@@ -422,11 +424,18 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
 
     t1 = time.perf_counter()
     verdict = verify_analyst_submission(task.input_payload, analyst_payload)
+    ver_now_iso = datetime.now(UTC).isoformat()
     ver_llm = await generate_agent_reasoning(
         role="verifier",
-        system_prompt="You are Sentinel, an independent verifier. Evaluate whether the analyst's summary aligns with your deterministic recomputation.",
+        system_prompt=(
+            f"You are {verifier_id}, the independent verifier. Write 1 concise sentence summarizing "
+            "whether the analyst's summary matches your deterministic recomputation. "
+            "Use ONLY the exact numbers, task ID, and verifier ID provided. Do NOT invent ticket IDs or dates."
+        ),
         user_prompt=(
-            f"Deterministic check passed={verdict['passed']}. Notes: {verdict['notes']}. "
+            f"Task ID: {task_id}. Verifier: {verifier_id}. Timestamp: {ver_now_iso}. "
+            f"Deterministic check passed={verdict['passed']}. Discrepancies={verdict['expected_summary']['discrepancy_count']}, "
+            f"Total={verdict['expected_summary']['total_discrepancy_amount']}. "
             f"Analyst summary: {analyst_payload['summary']}"
         ),
     )
@@ -440,17 +449,21 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
         duration_ms=int((time.perf_counter() - t1) * 1000),
     )
 
+    grounded_notes = f"[{verifier_id} @ {ver_now_iso}] {verdict['notes']}"
+    expected_with_llm = dict(verdict["expected_summary"])
+    expected_with_llm["verifier_llm_summary"] = ver_llm.content
+
     ver_row = VerificationResult(
         id=f"ver-{uuid.uuid4().hex[:12]}",
         task_id=task_id,
         verifier_agent_id=verifier_id,
         passed=bool(verdict["passed"]),
         method=verdict["method"],
-        expected_summary=verdict["expected_summary"],
+        expected_summary=expected_with_llm,
         analyst_summary=verdict["analyst_summary"],
         discrepancies_found=verdict["discrepancies_found"],
         fabricated_references=verdict["fabricated_references"],
-        notes=f"{verdict['notes']} ({ver_llm.content})",
+        notes=grounded_notes,
     )
     db.add(ver_row)
     await send_signed_agent_message(
@@ -485,19 +498,13 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
         await event_bus.publish(task_id, "verification_failed", {"notes": verdict["notes"]})
         return
 
-    # Stage 5: COMPLETED + Proof of Collaboration Receipt + Reputation Rewards
+    # Stage 5: COMPLETED + Proof of Collaboration Receipt (with signed reward IDs)
+    # Final cancellation guard before committing receipt, rewards, or completion
+    if await _is_cancelled(db, task_id):
+        return
+
+    reserved_receipt_id = f"rcpt-{uuid.uuid4().hex[:12]}"
     output_hash = sha256_hex(analyst_payload)
-    receipt = await create_collaboration_receipt(
-        db,
-        task_id=task_id,
-        signing_agent_id=verifier_id,
-        participating_agent_ids=[coord_id, analyst_id, verifier_id],
-        input_hash=task.input_hash,
-        output_hash=output_hash,
-        verification_result="PASSED",
-        verification_method=verdict["method"],
-        reputation_event_ids=[],
-    )
 
     rep_ids: list[str] = []
     # Repeated-task farming guard: limit VERIFIED_WORK rewards per agent on identical input_hash
@@ -517,9 +524,9 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
                 agent_id=aid,
                 event_type="DUPLICATE_RECEIPT",
                 task_id=task_id,
-                receipt_id=receipt.id,
+                receipt_id=reserved_receipt_id,
                 reason=f"Repeated identical-input task farming limit reached for input_hash {task.input_hash[:12]}.",
-                evidence_ref=receipt.id,
+                evidence_ref=reserved_receipt_id,
             )
         else:
             ev = await apply_reputation_event(
@@ -527,15 +534,26 @@ async def run_collaboration_pipeline(db: AsyncSession, task_id: str) -> None:
                 agent_id=aid,
                 event_type="VERIFIED_WORK",
                 task_id=task_id,
-                receipt_id=receipt.id,
+                receipt_id=reserved_receipt_id,
                 reason=f"Verified procurement collaboration on task '{task.title}'.",
-                evidence_ref=receipt.id,
+                evidence_ref=reserved_receipt_id,
                 increment_verified=True,
             )
         if ev is not None:
             rep_ids.append(ev.id)
 
-    receipt.reputation_event_ids = rep_ids
+    receipt = await create_collaboration_receipt(
+        db,
+        receipt_id=reserved_receipt_id,
+        task_id=task_id,
+        signing_agent_id=verifier_id,
+        participating_agent_ids=[coord_id, analyst_id, verifier_id],
+        input_hash=task.input_hash,
+        output_hash=output_hash,
+        verification_result="PASSED",
+        verification_method=verdict["method"],
+        reputation_event_ids=rep_ids,
+    )
     await _record_collaborations(db, [coord_id, analyst_id, verifier_id], task_id)
 
     task.status = transition_status(task.status, TaskStatus.COMPLETED)

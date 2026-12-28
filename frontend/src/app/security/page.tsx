@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { formatAgentLabel, formatEventLabel } from "@/lib/format";
 import type { AttackResult } from "@/types/api";
 
 export default function SecurityArenaPage() {
@@ -143,21 +144,27 @@ export default function SecurityArenaPage() {
                       <p className="text-muted-foreground">
                         {res.network_response}
                       </p>
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--br-border)]">
-                        <div>
-                          <div className="font-semibold mb-1">Before</div>
-                          <pre className="text-[10px] font-mono">
-                            {JSON.stringify(res.reputation_before, null, 2)}
-                          </pre>
+                      <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--br-border)]">
+                        <div className="space-y-1">
+                          <div className="font-semibold text-muted-foreground">Before</div>
+                          {Object.entries(res.reputation_before).map(([k, v]) => (
+                            <div key={k} className="flex justify-between text-[11px]">
+                              <span className="truncate">{formatAgentLabel(k)}</span>
+                              <span className="font-semibold tabular-nums">{v}</span>
+                            </div>
+                          ))}
                         </div>
-                        <div>
-                          <div className="font-semibold mb-1">After</div>
-                          <pre className="text-[10px] font-mono">
-                            {JSON.stringify(res.reputation_after, null, 2)}
-                          </pre>
+                        <div className="space-y-1">
+                          <div className="font-semibold text-muted-foreground">After</div>
+                          {Object.entries(res.reputation_after).map(([k, v]) => (
+                            <div key={k} className="flex justify-between text-[11px]">
+                              <span className="truncate">{formatAgentLabel(k)}</span>
+                              <span className="font-semibold tabular-nums">{v}</span>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      <div className="text-[11px] text-muted-foreground font-mono">
+                      <div className="text-[11px] text-muted-foreground tabular-nums">
                         Accepted: {res.accepted_attempts} · Rejected:{" "}
                         {res.rejected_attempts}
                       </div>
@@ -181,26 +188,31 @@ export default function SecurityArenaPage() {
             No security events recorded yet.
           </p>
         ) : (
-          <div className="divide-y divide-[var(--br-border)]">
-            {secEventsQ.data?.map((ev) => (
+          <div className="space-y-2.5">
+            {secEventsQ.data?.slice(0, 12).map((ev) => (
               <div
                 key={ev.id}
-                className="py-3 flex items-start justify-between gap-4"
+                className="br-glass-inset px-4 py-3.5 flex items-start justify-between gap-4"
               >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
                     <Badge variant={ev.blocked ? "default" : "destructive"}>
-                      {ev.event_type}
+                      {formatEventLabel(ev.event_type)}
                     </Badge>
-                    <span className="text-xs text-muted-foreground font-mono">
-                      Claimed: {ev.claimed_agent_id ?? "—"} · Actual:{" "}
-                      {ev.actual_agent_id ?? "—"}
+                    <span className="text-xs text-muted-foreground">
+                      Target: <strong className="text-foreground font-medium">{formatAgentLabel(ev.claimed_agent_id)}</strong>
+                      {ev.actual_agent_id && ev.actual_agent_id !== ev.claimed_agent_id && (
+                        <> · Actor: <strong className="text-foreground font-medium">{formatAgentLabel(ev.actual_agent_id)}</strong></>
+                      )}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">{ev.summary}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{ev.summary}</p>
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                  {new Date(ev.created_at).toLocaleTimeString()}
+                <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums pt-0.5">
+                  {new Date(ev.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </span>
               </div>
             ))}

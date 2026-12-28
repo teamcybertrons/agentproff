@@ -144,13 +144,13 @@ export default function HumanControlPage() {
             discovery.
           </p>
         </div>
-        <div className="divide-y divide-[var(--br-border)]">
+        <div className="space-y-2.5">
           {(agentsQ.data ?? [])
             .filter((a) => !a.is_malicious_fixture)
             .map((ag) => (
               <div
                 key={ag.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="br-glass-inset px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">

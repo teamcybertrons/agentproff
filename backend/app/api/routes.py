@@ -6,7 +6,7 @@ import uuid
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -319,6 +319,7 @@ async def update_agent_availability(
     agent_id: str,
     payload: AgentAvailabilityRequest,
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_admin_access),
 ) -> dict[str, Any]:
     agent = await db.scalar(select(Agent).where(Agent.id == agent_id))
     if agent is None:
@@ -352,6 +353,7 @@ async def create_task(
     payload: TaskCreateRequest,
     db: AsyncSession = Depends(get_db),
     _: None = Depends(rate_limit_guard),
+    x_operator_session: str | None = Header(default=None, alias="X-Operator-Session"),
 ) -> TaskOut:
     if payload.idempotency_key:
         existing = await db.scalar(
@@ -378,6 +380,7 @@ async def create_task(
         dataset_name=payload.dataset_name,
         input_payload=dataset,
         input_hash=sha256_hex(dataset),
+        discovery_summary={"operator_session_id": x_operator_session} if x_operator_session else {},
         execution_mode=f"pending:{settings.llm_provider}",
         status="CREATED",
     )
@@ -414,7 +417,20 @@ async def cancel_task(
     task_id: str,
     payload: TaskCancelRequest,
     db: AsyncSession = Depends(get_db),
+    x_operator_session: str | None = Header(default=None, alias="X-Operator-Session"),
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
 ) -> TaskOut:
+    existing = await db.scalar(select(Task).where(Task.id == task_id))
+    if existing is None:
+        raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found.")
+    owner_sess = (existing.discovery_summary or {}).get("operator_session_id")
+    settings = get_settings()
+    is_admin = bool(x_admin_token and x_admin_token == settings.agentproof_admin_token)
+    if owner_sess and not is_admin and x_operator_session != owner_sess:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owning operator session or an admin can cancel this task.",
+        )
     try:
         task = await request_task_cancellation(db, task_id, payload.reason)
     except TaskAlreadyTerminalError as exc:

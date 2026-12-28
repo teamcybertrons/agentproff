@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.entities import Agent, ReputationEvent, SecurityEvent
+from app.models.entities import Agent, CollaborationReceipt, ReputationEvent, SecurityEvent
+from app.verification.receipts import verify_collaboration_receipt
 
 REPUTATION_RULES: dict[str, int] = {
     "VERIFIED_WORK": 5,
@@ -160,3 +161,65 @@ async def compute_trust_dna(db: AsyncSession, agent: Agent) -> dict[str, Any]:
             ),
         },
     }
+
+
+async def validate_and_award_from_receipt(
+    db: AsyncSession,
+    *,
+    target_agent_id: str,
+    receipt_id: str | None,
+    voter_agent_id: str | None = None,
+    reason: str = "Verified collaboration reward",
+) -> tuple[bool, str, ReputationEvent | None]:
+    """Shared validation guard: only verified, authentic, non-duplicate receipts can award reputation."""
+    if not receipt_id:
+        return False, "MISSING_RECEIPT: Unverified review without a Proof of Collaboration receipt.", None
+
+    receipt = await db.scalar(
+        select(CollaborationReceipt).where(CollaborationReceipt.id == receipt_id)
+    )
+    if receipt is None:
+        return False, f"NONEXISTENT_RECEIPT: Receipt '{receipt_id}' does not exist.", None
+
+    if receipt.verification_result != "PASSED":
+        return (
+            False,
+            f"VERIFICATION_NOT_PASSED: Receipt '{receipt_id}' has result '{receipt.verification_result}'.",
+            None,
+        )
+
+    ver = await verify_collaboration_receipt(db, receipt)
+    if not ver["valid"]:
+        return False, f"INVALID_RECEIPT_SIGNATURE: {ver['reason']}", None
+
+    if target_agent_id not in (receipt.participating_agent_ids or []):
+        return (
+            False,
+            f"AGENT_NOT_IN_RECEIPT: '{target_agent_id}' was not a verified participant in '{receipt_id}'.",
+            None,
+        )
+
+    if voter_agent_id and voter_agent_id == target_agent_id:
+        return (
+            False,
+            f"SELF_REVIEW_REJECTED: '{voter_agent_id}' cannot endorse itself.",
+            None,
+        )
+
+    ev = await apply_reputation_event(
+        db,
+        agent_id=target_agent_id,
+        event_type="VERIFIED_WORK",
+        task_id=receipt.task_id,
+        receipt_id=receipt.id,
+        reason=reason,
+        evidence_ref=receipt.id,
+        increment_verified=True,
+    )
+    if ev is None:
+        return (
+            False,
+            f"DUPLICATE_RECEIPT_REPLAY: Receipt '{receipt_id}' already rewarded '{target_agent_id}'.",
+            None,
+        )
+    return True, "ACCEPTED: Valid verified receipt awarded +5 reputation.", ev

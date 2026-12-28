@@ -384,9 +384,46 @@ async def test_admin_token_rejected_and_production_blocked(client, monkeypatch):
     resp2 = await client.post("/api/security/attacks/impersonation")
     assert resp2.status_code == 403
 
-    # Admin suspend endpoint requires valid X-Admin-Token in production
+    # Admin suspend & availability endpoints require valid X-Admin-Token in production
     resp3 = await client.post(
         "/api/agents/agent-nova/suspend",
         json={"suspended": True, "reason": "Unauthorized check"},
     )
     assert resp3.status_code == 401
+
+    resp4 = await client.post(
+        "/api/agents/agent-nova/availability",
+        json={"availability": "OFFLINE"},
+    )
+    assert resp4.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_session_scoped_cancellation_authorization(client):
+    r_create = await client.post(
+        "/api/tasks",
+        json={
+            "title": "Session Scoped Task",
+            "description": "Only owning session or admin can cancel",
+            "dataset_name": "clean_dataset.json",
+        },
+        headers={"X-Operator-Session": "op-session-alpha"},
+    )
+    assert r_create.status_code == 201
+    tid = r_create.json()["id"]
+
+    # Different session cannot cancel
+    r_other = await client.post(
+        f"/api/tasks/{tid}/cancel",
+        json={"reason": "Unauthorized cross-session cancel"},
+        headers={"X-Operator-Session": "op-session-intruder"},
+    )
+    assert r_other.status_code == 403
+
+    # Owning session can cancel
+    r_own = await client.post(
+        f"/api/tasks/{tid}/cancel",
+        json={"reason": "Owner stop"},
+        headers={"X-Operator-Session": "op-session-alpha"},
+    )
+    assert r_own.status_code in {200, 409}  # 200 CANCELLED or 409 if already completed in test loop

@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     cors_origins: str = (
         "https://agentproff-frontend.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
     )
+    cors_origin_regex: str = r"^https://.*$|^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 
     database_url: str = "sqlite+aiosqlite:///./agentproof.db"
 

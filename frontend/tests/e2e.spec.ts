@@ -37,7 +37,7 @@ test.describe("AgentProof Liquid Glass E2E & Responsive Audit", () => {
     await page.getByRole("button", { name: /Register Test Agent/i }).click();
     await page.getByPlaceholder("Display name (e.g., Vega)").fill("Vega");
     await page.getByRole("button", { name: /^Register Agent$/i }).click();
-    await expect(page.getByText("Vega", { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("Vega", { exact: true }).first()).toBeVisible({ timeout: 10000 });
 
     await page.goto("/agents/agent-nova");
     await expect(page.getByText("Ed25519 Public Signing Key")).toBeVisible();
@@ -46,7 +46,7 @@ test.describe("AgentProof Liquid Glass E2E & Responsive Audit", () => {
     await page.goto("/tasks");
     await page.getByRole("button", { name: /Run 3-Agent Collaboration/i }).click();
     await expect(page).toHaveURL(/\/tasks\/task-/);
-    await expect(page.getByText("COMPLETED", { exact: true })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("COMPLETED", { exact: true }).first()).toBeVisible({ timeout: 30000 });
     await expect(page.getByText("Proof of Collaboration Receipt")).toBeVisible();
 
     await page.getByRole("button", { name: /Verify Authentic Receipt/i }).click();
