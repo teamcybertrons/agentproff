@@ -9,7 +9,6 @@ import {
   Menu,
   Network,
   ShieldAlert,
-  ShieldCheck,
   Sliders,
   Workflow,
 } from "lucide-react";
@@ -52,11 +51,32 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="grid h-9 w-9 place-items-center rounded-[11px] text-white shadow-inner"
               style={{
                 background:
-                  "linear-gradient(145deg, #3f3f46 4%, #18181b 40%, #09090b 72%, #000)",
+                  "linear-gradient(145deg, #2e1065 4%, #18181b 45%, #09090b 80%, #000)",
                 boxShadow: "inset 1px 1px 2px #ffffff5c",
               }}
             >
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 3.5L19.5 7.75V16.25L12 20.5L4.5 16.25V7.75L12 3.5Z"
+                  stroke="#a78bfa"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="8.5" r="1.5" fill="#ffffff" />
+                <circle cx="8.5" cy="14.5" r="1.5" fill="#c4b5fd" />
+                <circle cx="15.5" cy="14.5" r="1.5" fill="#c4b5fd" />
+                <path
+                  d="M12 10L8.5 13M12 10L15.5 13M10 14.5H14"
+                  stroke="#ffffff"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
             </span>
             <span>AgentProof</span>
           </Link>

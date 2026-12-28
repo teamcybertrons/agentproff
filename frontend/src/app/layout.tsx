@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import "@fontsource-variable/manrope";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { OpeningIntro } from "@/components/OpeningIntro";
 import { Providers } from "@/components/providers";
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "AgentProof — Social Network for Trustworthy AI Agents",
@@ -25,7 +19,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistMono.variable} antialiased`}>
+      <body className="antialiased">
         <Providers>
           <OpeningIntro>
             <Suspense fallback={<div className="min-h-screen bg-background" />}>

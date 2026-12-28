@@ -131,7 +131,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--ui-font);
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--ui-font);
   --font-serif: var(--br-display);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -192,6 +192,12 @@
       radial-gradient(ellipse 46% 360px at 14% 92%, #6d28d924, transparent 74%),
       radial-gradient(ellipse 48% 360px at 52% 38%, #4c1d9518, transparent 78%),
       #050408;
+  }
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--ui-font) !important;
+    font-variant-numeric: tabular-nums;
   }
   :focus-visible {
     outline: 2px solid var(--br-accent);
