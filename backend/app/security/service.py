@@ -1,10 +1,12 @@
 """Server-side message authentication, replay protection, and security event logging."""
 
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import Header, HTTPException, status
+from fastapi import Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,21 +37,62 @@ class MessageVerificationError(Exception):
         self.detail = detail
 
 
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
+async def rate_limit_guard(request: Request) -> None:
+    """Sliding-window rate limiter protecting free-tier LLM quota."""
+    settings = get_settings()
+    if settings.app_env == "test":
+        return
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    bucket = _rate_buckets[client_ip]
+    while bucket and now - bucket[0] > 60.0:
+        bucket.popleft()
+    if len(bucket) >= settings.rate_limit_per_minute:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded; please retry in a minute.",
+        )
+    bucket.append(now)
+
+
 async def require_admin_access(
     x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
 ) -> None:
-    """Protect admin and attack-simulation endpoints."""
+    """Protect administrative endpoints (always require valid token in production)."""
     settings = get_settings()
     if settings.app_env == "production":
+        if not x_admin_token or x_admin_token != settings.agentproof_admin_token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Valid X-Admin-Token required in production.",
+            )
+    elif x_admin_token is not None and x_admin_token != settings.agentproof_admin_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid X-Admin-Token.",
+        )
+
+
+async def require_attack_demo_access(
+    request: Request,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> None:
+    """Allow isolated synthetic attack demos when enabled, with rate limiting and token check."""
+    settings = get_settings()
+    if not settings.allow_public_attack_demo:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Attack simulation endpoints are disabled in production.",
+            detail="Public attack demonstrations are disabled.",
         )
     if x_admin_token is not None and x_admin_token != settings.agentproof_admin_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid X-Admin-Token.",
         )
+    await rate_limit_guard(request)
 
 
 async def record_security_event(

@@ -1,4 +1,4 @@
-"""Provider-independent LLM adapter with timeouts, retries, latency/token metrics, and labeled fallback."""
+"""Provider-independent LLM adapter with strict production erroring and labeled dev fallback."""
 
 import asyncio
 import time
@@ -8,6 +8,10 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+
+
+class LLMProviderError(RuntimeError):
+    """Raised when live LLM execution fails and fallback is disabled (e.g. production)."""
 
 
 @dataclass
@@ -37,13 +41,19 @@ async def generate_agent_reasoning(
     system_prompt: str,
     user_prompt: str,
 ) -> LLMResponse:
-    """Invoke configured LLM provider or fall back to visibly labeled deterministic reasoning."""
+    """Invoke configured LLM provider; never silently fall back in production."""
     settings = get_settings()
     provider = settings.llm_provider
+    allow_fallback = settings.llm_allow_fallback and settings.app_env != "production"
 
     if provider == "deterministic":
+        if settings.app_env == "production":
+            raise LLMProviderError(
+                "LLM_PROVIDER=deterministic is disallowed in production; configure Gemini, OpenAI, or Ollama."
+            )
         return _deterministic_response(role, user_prompt, "Configured LLM_PROVIDER=deterministic")
 
+    last_error = "Unknown provider error"
     for attempt in range(settings.llm_max_retries + 1):
         try:
             if provider == "ollama":
@@ -54,7 +64,9 @@ async def generate_agent_reasoning(
                     user_prompt,
                     settings.llm_timeout_seconds,
                 )
-            if provider == "openai" and settings.llm_api_key:
+            if provider == "openai":
+                if not settings.llm_api_key:
+                    raise LLMProviderError("LLM_API_KEY is missing for provider 'openai'.")
                 return await _call_openai(
                     settings.llm_api_key,
                     settings.llm_model,
@@ -62,7 +74,9 @@ async def generate_agent_reasoning(
                     user_prompt,
                     settings.llm_timeout_seconds,
                 )
-            if provider == "gemini" and settings.llm_api_key:
+            if provider == "gemini":
+                if not settings.llm_api_key:
+                    raise LLMProviderError("LLM_API_KEY is missing for provider 'gemini'.")
                 return await _call_gemini(
                     settings.llm_api_key,
                     settings.llm_model,
@@ -70,13 +84,14 @@ async def generate_agent_reasoning(
                     user_prompt,
                     settings.llm_timeout_seconds,
                 )
-            return _deterministic_response(
-                role,
-                user_prompt,
-                f"Provider '{provider}' missing credentials; using deterministic fallback",
-            )
-        except (TimeoutError, httpx.HTTPError, Exception) as exc:  # noqa: BLE001
+            raise LLMProviderError(f"Unsupported LLM_PROVIDER: {provider}")
+        except (TimeoutError, httpx.HTTPError, Exception) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
             if attempt >= settings.llm_max_retries:
+                if not allow_fallback:
+                    raise LLMProviderError(
+                        f"Live AI provider '{provider}' failed and fallback is disabled: {last_error}"
+                    ) from exc
                 return _deterministic_response(
                     role,
                     user_prompt,
@@ -84,7 +99,7 @@ async def generate_agent_reasoning(
                 )
             await asyncio.sleep(0.3 * (attempt + 1))
 
-    return _deterministic_response(role, user_prompt, "Exhausted retries")
+    raise LLMProviderError(f"Exhausted retries for '{provider}': {last_error}")
 
 
 async def _call_ollama(
@@ -137,6 +152,8 @@ async def _call_openai(
         max_tokens=200,
     )
     text = (completion.choices[0].message.content or "").strip()
+    if not text:
+        raise ValueError("Empty OpenAI response")
     return LLMResponse(
         content=text,
         provider="openai",
@@ -162,6 +179,8 @@ async def _call_gemini(
         return (resp.text or "").strip()
 
     text = await asyncio.wait_for(asyncio.to_thread(_sync_call), timeout=timeout)
+    if not text:
+        raise ValueError("Empty Gemini response")
     return LLMResponse(
         content=text,
         provider="gemini",

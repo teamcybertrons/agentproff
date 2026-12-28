@@ -380,5 +380,13 @@ async def test_admin_token_rejected_and_production_blocked(client, monkeypatch):
 
     settings = get_settings()
     monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "allow_public_attack_demo", False)
     resp2 = await client.post("/api/security/attacks/impersonation")
     assert resp2.status_code == 403
+
+    # Admin suspend endpoint requires valid X-Admin-Token in production
+    resp3 = await client.post(
+        "/api/agents/agent-nova/suspend",
+        json={"suspended": True, "reason": "Unauthorized check"},
+    )
+    assert resp3.status_code == 401

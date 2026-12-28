@@ -117,7 +117,7 @@ async def test_llm_adapter_ollama_success_and_fallback(monkeypatch):
     assert res_ok.provider == "ollama"
     assert res_ok.eval_count == 7
 
-    # Simulate HTTP failure -> visibly labeled deterministic fallback
+    # Simulate HTTP failure -> visibly labeled deterministic fallback in dev/test
     class _FailingClient(_FakeClient):
         async def post(self, *_args, **_kwargs):
             raise httpx.ConnectError("Connection refused")
@@ -129,3 +129,18 @@ async def test_llm_adapter_ollama_success_and_fallback(monkeypatch):
     assert res_fb.is_fallback is True
     assert res_fb.provider == "deterministic"
     assert "ConnectError" in (res_fb.fallback_reason or "")
+
+    # In production, fallback MUST be disabled (raises LLMProviderError)
+    from app.database.session import _split_asyncpg_ssl, normalize_database_url
+    from app.providers.llm import LLMProviderError
+
+    monkeypatch.setattr(settings, "app_env", "production")
+    with pytest.raises(LLMProviderError):
+        await generate_agent_reasoning(role="analyst", system_prompt="sys", user_prompt="usr")
+
+    assert normalize_database_url("postgres://u:p@host:5432/db") == "postgresql+asyncpg://u:p@host:5432/db"
+    assert normalize_database_url("postgresql://u:p@host:5432/db") == "postgresql+asyncpg://u:p@host:5432/db"
+    assert normalize_database_url("postgresql+psycopg://u:p@host:5432/db") == "postgresql+asyncpg://u:p@host:5432/db"
+    clean_url, ssl_args = _split_asyncpg_ssl("postgresql+asyncpg://u:p@host:5432/db?sslmode=require")
+    assert clean_url == "postgresql+asyncpg://u:p@host:5432/db"
+    assert ssl_args == {"ssl": "require"}

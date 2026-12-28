@@ -8,6 +8,13 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _default_fixtures_dir() -> Path:
+    backend_fixtures = Path(__file__).resolve().parents[1] / "fixtures"
+    if backend_fixtures.exists():
+        return backend_fixtures
+    return Path(__file__).resolve().parents[2] / "fixtures"
+
+
 class Settings(BaseSettings):
     """Typed runtime settings for AgentProof."""
 
@@ -20,7 +27,9 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     app_host: str = "0.0.0.0"
     app_port: int = 8000
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = (
+        "https://agentproff-frontend.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
+    )
 
     database_url: str = "sqlite+aiosqlite:///./agentproof.db"
 
@@ -30,17 +39,19 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_timeout_seconds: float = 30.0
     llm_max_retries: int = 2
+    llm_allow_fallback: bool = True
+
+    rate_limit_per_minute: int = 12
+    allow_public_attack_demo: bool = True
 
     agentproof_master_secret: str = ""
     agentproof_admin_token: str = "dev-admin-token-change-me"
 
-    fixtures_dir: Path = Field(
-        default_factory=lambda: Path(__file__).resolve().parents[2] / "fixtures"
-    )
+    fixtures_dir: Path = Field(default_factory=_default_fixtures_dir)
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache

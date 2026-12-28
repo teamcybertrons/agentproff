@@ -1,0 +1,68 @@
+{
+  "dataset_id": "procurement-clean-001",
+  "title": "Q4 Workstation & Monitor Procurement (Clean)",
+  "description": "Synthetic procurement batch where PO, delivery receipt, and invoice match exactly.",
+  "currency": "INR",
+  "purchase_orders": [
+    {
+      "po_id": "PO-2026-1002",
+      "vendor": "Northstar Office Tech (Synthetic)",
+      "items": [
+        {
+          "sku": "SKU-WS-PRO",
+          "name": "Developer Workstation",
+          "quantity": 10,
+          "unit_price": "2500.00",
+          "total": "25000.00"
+        },
+        {
+          "sku": "SKU-MON-27",
+          "name": "27-inch 4K Display",
+          "quantity": 20,
+          "unit_price": "450.00",
+          "total": "9000.00"
+        }
+      ],
+      "grand_total": "34000.00"
+    }
+  ],
+  "delivery_receipts": [
+    {
+      "receipt_id": "DR-2026-2002",
+      "po_id": "PO-2026-1002",
+      "received_date": "2026-12-22",
+      "items": [
+        {
+          "sku": "SKU-WS-PRO",
+          "quantity_received": 10
+        },
+        {
+          "sku": "SKU-MON-27",
+          "quantity_received": 20
+        }
+      ]
+    }
+  ],
+  "invoices": [
+    {
+      "invoice_id": "INV-2026-3002",
+      "po_id": "PO-2026-1002",
+      "issued_date": "2026-12-23",
+      "items": [
+        {
+          "sku": "SKU-WS-PRO",
+          "quantity_billed": 10,
+          "unit_price": "2500.00",
+          "line_total": "25000.00"
+        },
+        {
+          "sku": "SKU-MON-27",
+          "quantity_billed": 20,
+          "unit_price": "450.00",
+          "line_total": "9000.00"
+        }
+      ],
+      "grand_total": "34000.00"
+    }
+  ]
+}

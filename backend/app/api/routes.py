@@ -68,7 +68,11 @@ from app.security.attacks import (
     run_fake_reviews_attack,
     run_impersonation_attack,
 )
-from app.security.service import require_admin_access
+from app.security.service import (
+    rate_limit_guard,
+    require_admin_access,
+    require_attack_demo_access,
+)
 from app.verification.receipts import verify_collaboration_receipt
 
 router = APIRouter()
@@ -344,7 +348,9 @@ async def run_discovery(
 
 @router.post("/api/tasks", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 async def create_task(
-    payload: TaskCreateRequest, db: AsyncSession = Depends(get_db)
+    payload: TaskCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(rate_limit_guard),
 ) -> TaskOut:
     if payload.idempotency_key:
         existing = await db.scalar(
@@ -597,7 +603,7 @@ async def list_security_events(db: AsyncSession = Depends(get_db)) -> list[dict[
 @router.post("/api/security/attacks/impersonation", response_model=AttackResultOut)
 async def attack_impersonation(
     db: AsyncSession = Depends(get_db),
-    _: None = Depends(require_admin_access),
+    _: None = Depends(require_attack_demo_access),
 ) -> AttackResultOut:
     return AttackResultOut(**(await run_impersonation_attack(db)))
 
@@ -605,7 +611,7 @@ async def attack_impersonation(
 @router.post("/api/security/attacks/fake-reviews", response_model=AttackResultOut)
 async def attack_fake_reviews(
     db: AsyncSession = Depends(get_db),
-    _: None = Depends(require_admin_access),
+    _: None = Depends(require_attack_demo_access),
 ) -> AttackResultOut:
     return AttackResultOut(**(await run_fake_reviews_attack(db)))
 
@@ -613,7 +619,7 @@ async def attack_fake_reviews(
 @router.post("/api/security/attacks/bad-work", response_model=AttackResultOut)
 async def attack_bad_work(
     db: AsyncSession = Depends(get_db),
-    _: None = Depends(require_admin_access),
+    _: None = Depends(require_attack_demo_access),
 ) -> AttackResultOut:
     return AttackResultOut(**(await run_bad_work_attack(db)))
 
@@ -621,7 +627,7 @@ async def attack_bad_work(
 @router.post("/api/security/attacks/reset")
 async def attack_reset(
     db: AsyncSession = Depends(get_db),
-    _: None = Depends(require_admin_access),
+    _: None = Depends(require_attack_demo_access),
 ) -> dict[str, int]:
     return await reset_attack_fixtures(db)
 
