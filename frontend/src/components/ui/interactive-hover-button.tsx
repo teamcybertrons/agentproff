@@ -17,22 +17,22 @@ const InteractiveHoverButton = React.forwardRef<
       ref={ref}
       disabled={disabled}
       className={cn(
-        "group relative inline-flex min-w-32 w-auto cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--br-line)] bg-[var(--br-card)] px-5 py-2.5 text-center text-[13px] font-semibold text-[var(--br-ink)] transition-opacity disabled:cursor-default disabled:opacity-55",
+        "group relative inline-flex min-w-36 w-auto cursor-pointer items-center justify-center overflow-hidden rounded-full border border-transparent px-6 py-2.5 text-center text-[13px] font-semibold text-white transition-all disabled:cursor-default disabled:opacity-55",
         className
       )}
       {...props}
     >
       <span
         className={cn(
-          "inline-flex items-center gap-2 translate-x-1.5 transition-all duration-300",
-          !disabled && "group-hover:translate-x-12 group-hover:opacity-0"
+          "relative z-10 inline-flex items-center justify-center gap-2 transition-all duration-300",
+          !disabled && "group-hover:translate-x-8 group-hover:opacity-0"
         )}
       >
         {label ?? children}
       </span>
       <div
         className={cn(
-          "pointer-events-none absolute inset-0 z-10 flex h-full w-full translate-x-12 items-center justify-center gap-2 text-primary-foreground opacity-0 transition-all duration-300",
+          "pointer-events-none absolute inset-0 z-10 flex h-full w-full -translate-x-8 items-center justify-center gap-2 text-white opacity-0 transition-all duration-300",
           !disabled && "group-hover:translate-x-0 group-hover:opacity-100"
         )}
       >
@@ -41,9 +41,8 @@ const InteractiveHoverButton = React.forwardRef<
       </div>
       <div
         className={cn(
-          "pointer-events-none absolute left-3 top-1/2 h-2 w-2 -translate-y-1/2 scale-100 rounded-full bg-primary transition-all duration-300",
-          !disabled &&
-            "group-hover:left-0 group-hover:top-0 group-hover:h-full group-hover:w-full group-hover:translate-y-0 group-hover:scale-[1.8] group-hover:rounded-none group-hover:bg-primary"
+          "pointer-events-none absolute inset-0 bg-white/0 transition-colors duration-300",
+          !disabled && "group-hover:bg-white/15"
         )}
       />
     </button>
