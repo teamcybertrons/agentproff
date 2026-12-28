@@ -96,8 +96,30 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def init_db() -> None:
-    """Create all tables if not already present."""
+    """Create all tables and apply non-destructive, versioned schema migrations."""
+    from sqlalchemy import text
+
     import app.models.entities  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                "version VARCHAR(64) PRIMARY KEY, "
+                "applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+            )
+        )
+        applied = (
+            await conn.execute(
+                text("SELECT 1 FROM schema_migrations WHERE version = '0001_execution_mode_text'")
+            )
+        ).scalar()
+        if not applied:
+            if conn.dialect.name == "postgresql":
+                await conn.execute(
+                    text("ALTER TABLE tasks ALTER COLUMN execution_mode TYPE TEXT")
+                )
+            await conn.execute(
+                text("INSERT INTO schema_migrations (version) VALUES ('0001_execution_mode_text')")
+            )

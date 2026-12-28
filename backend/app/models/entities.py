@@ -150,7 +150,7 @@ class Task(Base):
     input_hash: Mapped[str] = mapped_column(String(128), default="", nullable=False)
     discovery_summary: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False)
     final_output: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
-    execution_mode: Mapped[str] = mapped_column(String(64), default="pending", nullable=False)
+    execution_mode: Mapped[str] = mapped_column(Text, default="pending", nullable=False)
     failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_attack_simulation: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

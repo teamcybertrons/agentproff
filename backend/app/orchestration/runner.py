@@ -64,10 +64,12 @@ class TaskAlreadyTerminalError(ValueError):
 
 async def request_task_cancellation(db: AsyncSession, task_id: str, reason: str) -> Task:
     """Perform atomic backend cancellation: flag, cancel asyncio task, persist CANCELLED, emit audit."""
+    requested_at = datetime.now(UTC)
     task = await db.scalar(select(Task).where(Task.id == task_id))
     if task is None:
         raise ValueError(f"Task '{task_id}' not found")
 
+    previous_status = task.status
     if task.status == TaskStatus.CANCELLED.value:
         return task
     if TaskStatus(task.status) in {TaskStatus.COMPLETED, TaskStatus.FAILED}:
@@ -87,8 +89,9 @@ async def request_task_cancellation(db: AsyncSession, task_id: str, reason: str)
 
     await db.refresh(task)
     if task.status == TaskStatus.CANCELLING.value:
+        accepted_at = datetime.now(UTC)
         task.status = transition_status(task.status, TaskStatus.CANCELLED)
-        task.completed_at = datetime.now(UTC)
+        task.completed_at = accepted_at
         db.add(
             AuditEvent(
                 id=f"aud-{uuid.uuid4().hex[:12]}",
@@ -97,7 +100,12 @@ async def request_task_cancellation(db: AsyncSession, task_id: str, reason: str)
                 action="TASK_CANCELLED",
                 target_type="task",
                 target_id=task_id,
-                details={"reason": reason},
+                details={
+                    "reason": reason,
+                    "previous_status": previous_status,
+                    "requested_at": requested_at.isoformat(),
+                    "accepted_at": accepted_at.isoformat(),
+                },
             )
         )
         await db.commit()

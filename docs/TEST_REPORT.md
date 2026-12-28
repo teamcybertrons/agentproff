@@ -4,10 +4,10 @@
 
 | Check | Command | Result |
 | :--- | :--- | :--- |
-| Live AI Execution | `uv run python -c ...` (`LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5vl:3b`) | Passed (`COMPLETED`, `is_fallback: false`, 3/3 agents invoked Ollama) |
+| Live AI Execution (Application-Reported Production Evidence) | `https://agentproff-backend.onrender.com` (`task-b157dd7460`) | Passed (`COMPLETED`, `gemini-3.5-flash-lite`, latencies `1895ms` / `1561ms` / `1407ms`, `is_fallback: false`, `fallback_reason: null`). Note: These metrics are application-reported from `task.final_output`; Google AI Studio provider-side logs were not independently queried. |
 | Backend Lint | `uv run ruff check .` | Passed (0 errors) |
 | Backend Type Check | `uv run mypy app` | Passed (0 errors in 34 source files) |
-| Backend Unit & Integration Tests | `uv run pytest -v --cov=app` | **42/42 passed (79% total coverage)** |
+| Backend Unit & Integration Tests | `uv run pytest -v --cov=app` | **53/53 passed (79% total coverage)** |
 | Frontend Lint | `pnpm exec eslint .` | Passed (0 errors) |
 | Frontend Type Check | `pnpm exec tsc --noEmit` | Passed (0 errors) |
 | Frontend Production Build | `pnpm build` | Passed (Next.js 16.5.3 Turbopack) |
