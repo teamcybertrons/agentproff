@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
+import { OpeningIntro } from "@/components/OpeningIntro";
 import { Providers } from "@/components/providers";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -28,13 +25,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased font-sans`}
-      >
+      <body className={`${geistMono.variable} antialiased`}>
         <Providers>
-          <Suspense fallback={<div className="min-h-screen bg-background" />}>
-            <AppShell>{children}</AppShell>
-          </Suspense>
+          <OpeningIntro>
+            <Suspense fallback={<div className="min-h-screen bg-background" />}>
+              <AppShell>{children}</AppShell>
+            </Suspense>
+          </OpeningIntro>
         </Providers>
       </body>
     </html>

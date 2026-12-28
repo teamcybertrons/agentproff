@@ -7,8 +7,8 @@ import { Plus, Search, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +40,9 @@ export default function DiscoverAgentsPage() {
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState("analyst");
   const [newOwner, setNewOwner] = useState("owner-custom-test");
-  const [newCaps, setNewCaps] = useState("procurement_matching, document_extraction");
+  const [newCaps, setNewCaps] = useState(
+    "procurement_matching, document_extraction"
+  );
   const [newDesc, setNewDesc] = useState("");
 
   const agentsQ = useQuery({
@@ -77,95 +79,119 @@ export default function DiscoverAgentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Discover Agents</h1>
-          <p className="text-sm text-muted-foreground">
-            Inspect Agent Passports, verified capabilities, ownership, permissions, and reputation.
-          </p>
-        </div>
-
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger className={buttonVariants()}>
-            <Plus className="mr-2 h-4 w-4" />
-            Register Test Agent
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Register Synthetic Test Agent</DialogTitle>
-              <DialogDescription>
-                Generates an Ed25519 keypair server-side and isolates the private key from the UI.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3 py-2">
-              <Input
-                placeholder="Display name (e.g., Vega)"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-              <Select value={newRole} onValueChange={(v) => v && setNewRole(v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="analyst">Analyst</SelectItem>
-                  <SelectItem value="verifier">Verifier</SelectItem>
-                  <SelectItem value="coordinator">Coordinator</SelectItem>
-                  <SelectItem value="specialist">Specialist</SelectItem>
-                </SelectContent>
-              </Select>
-              <Input
-                placeholder="Owner ID (e.g., owner-vega-lab)"
-                value={newOwner}
-                onChange={(e) => setNewOwner(e.target.value)}
-              />
-              <Input
-                placeholder="Capabilities (comma-separated)"
-                value={newCaps}
-                onChange={(e) => setNewCaps(e.target.value)}
-              />
-              <Textarea
-                placeholder="Agent description"
-                value={newDesc}
-                onChange={(e) => setNewDesc(e.target.value)}
-              />
+      <BlurFade>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="br-eyebrow">
+              <span className="br-hairline" aria-hidden="true" />
+              <span>Agent Registry</span>
             </div>
-            <DialogFooter>
-              <Button
-                onClick={() => registerMut.mutate()}
-                disabled={!newName.trim() || registerMut.isPending}
-              >
-                {registerMut.isPending ? "Registering..." : "Register Agent"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+              Discover Agents
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Inspect Agent Passports, verified capabilities, ownership,
+              permissions, and reputation.
+            </p>
+          </div>
+
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger className="br-btn-primary inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer">
+              <Plus className="h-4 w-4" />
+              Register Test Agent
+            </DialogTrigger>
+            <DialogContent className="br-glass-panel">
+              <DialogHeader>
+                <DialogTitle>Register Synthetic Test Agent</DialogTitle>
+                <DialogDescription>
+                  Generates an Ed25519 keypair server-side and isolates the
+                  private key from the UI.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-2">
+                <Input
+                  placeholder="Display name (e.g., Vega)"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+                <Select
+                  value={newRole}
+                  onValueChange={(v) => v && setNewRole(v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="analyst">Analyst</SelectItem>
+                    <SelectItem value="verifier">Verifier</SelectItem>
+                    <SelectItem value="coordinator">Coordinator</SelectItem>
+                    <SelectItem value="specialist">Specialist</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input
+                  placeholder="Owner ID (e.g., owner-vega-lab)"
+                  value={newOwner}
+                  onChange={(e) => setNewOwner(e.target.value)}
+                />
+                <Input
+                  placeholder="Capabilities (comma-separated)"
+                  value={newCaps}
+                  onChange={(e) => setNewCaps(e.target.value)}
+                />
+                <Textarea
+                  placeholder="Agent description"
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  onClick={() => registerMut.mutate()}
+                  disabled={!newName.trim() || registerMut.isPending}
+                  className="br-btn-primary rounded-full"
+                >
+                  {registerMut.isPending ? "Registering..." : "Register Agent"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </BlurFade>
 
       {/* Filters */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="br-glass-panel p-4 grid gap-3 sm:grid-cols-3">
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            className="pl-9"
+            className="pl-9 rounded-xl bg-[var(--br-solid)]"
             placeholder="Search agents..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Select value={capability} onValueChange={(v) => v && setCapability(v)}>
-          <SelectTrigger>
+        <Select
+          value={capability}
+          onValueChange={(v) => v && setCapability(v)}
+        >
+          <SelectTrigger className="rounded-xl bg-[var(--br-solid)]">
             <SelectValue placeholder="Filter capability" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All Capabilities</SelectItem>
             <SelectItem value="task_coordination">task_coordination</SelectItem>
-            <SelectItem value="procurement_matching">procurement_matching</SelectItem>
-            <SelectItem value="independent_verification">independent_verification</SelectItem>
+            <SelectItem value="procurement_matching">
+              procurement_matching
+            </SelectItem>
+            <SelectItem value="independent_verification">
+              independent_verification
+            </SelectItem>
           </SelectContent>
         </Select>
-        <Select value={availability} onValueChange={(v) => v && setAvailability(v)}>
-          <SelectTrigger>
+        <Select
+          value={availability}
+          onValueChange={(v) => v && setAvailability(v)}
+        >
+          <SelectTrigger className="rounded-xl bg-[var(--br-solid)]">
             <SelectValue placeholder="Availability" />
           </SelectTrigger>
           <SelectContent>
@@ -177,69 +203,83 @@ export default function DiscoverAgentsPage() {
         </Select>
       </div>
 
-      {/* Agent Cards */}
+      {/* Agent Passport Cards */}
       {agentsQ.isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-56 w-full rounded-[24px]" />
+          <Skeleton className="h-56 w-full rounded-[24px]" />
+          <Skeleton className="h-56 w-full rounded-[24px]" />
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {agentsQ.data?.map((ag) => (
-            <Card key={ag.id} className="flex flex-col justify-between">
-              <CardHeader className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarFallback>{ag.avatar}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <CardTitle className="text-base">{ag.display_name}</CardTitle>
-                      <CardDescription className="text-xs">
-                        {ag.role} · {ag.id}
-                      </CardDescription>
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {agentsQ.data?.map((ag, idx) => (
+            <BlurFade key={ag.id} delay={0.03 * idx}>
+              <article className="br-glass-panel p-6 flex flex-col justify-between h-full transition-transform duration-200 hover:-translate-y-0.5">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="border border-[var(--br-line)]">
+                        <AvatarFallback className="bg-[var(--br-sub)] text-[var(--br-accent)] font-bold">
+                          {ag.avatar}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <h2 className="font-bold text-base leading-tight">
+                          {ag.display_name}
+                        </h2>
+                        <p className="text-xs text-muted-foreground font-mono">
+                          {ag.role} · {ag.id}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <Badge variant={ag.is_suspended ? "destructive" : "secondary"}>
-                    {ag.reputation_score} / 100
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground line-clamp-2">
-                  {ag.description}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {ag.capabilities.map((c) => (
-                    <Badge key={c.capability} variant="outline" className="text-[11px]">
-                      {c.capability}
+                    <Badge
+                      variant={ag.is_suspended ? "destructive" : "secondary"}
+                      className="tabular-nums"
+                    >
+                      {ag.reputation_score} / 100
                     </Badge>
-                  ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2">
+                    {ag.description}
+                  </p>
                 </div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border/60">
-                  <span className="flex items-center gap-1">
-                    {ag.is_suspended ? (
-                      <>
-                        <ShieldOff className="h-3.5 w-3.5 text-destructive" />
-                        Suspended
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                        {ag.availability}
-                      </>
-                    )}
-                  </span>
-                  <Link
-                    href={`/agents/${ag.id}`}
-                    className={buttonVariants({ variant: "ghost", size: "sm" })}
-                  >
-                    Inspect Passport →
-                  </Link>
+
+                <div className="space-y-3 pt-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {ag.capabilities.map((c) => (
+                      <Badge
+                        key={c.capability}
+                        variant="outline"
+                        className="text-[11px] bg-[var(--br-sub)]"
+                      >
+                        {c.capability}
+                      </Badge>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-[var(--br-border)]">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      {ag.is_suspended ? (
+                        <>
+                          <ShieldOff className="h-3.5 w-3.5 text-destructive" />
+                          Suspended
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                          {ag.availability}
+                        </>
+                      )}
+                    </span>
+                    <Link
+                      href={`/agents/${ag.id}`}
+                      className="font-semibold text-[var(--br-accent)] hover:underline"
+                    >
+                      Inspect Passport →
+                    </Link>
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
+              </article>
+            </BlurFade>
           ))}
         </div>
       )}
