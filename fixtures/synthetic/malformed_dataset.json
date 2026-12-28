@@ -1,0 +1,59 @@
+{
+  "dataset_id": "procurement-malformed-001",
+  "title": "Edge-Case Procurement Batch (Missing PO, Duplicate Invoice, Unknown SKU)",
+  "description": "Synthetic dataset testing missing POs, missing delivery receipts, duplicate invoices, unknown SKUs, and arithmetic errors.",
+  "currency": "INR",
+  "purchase_orders": [
+    {
+      "po_id": "PO-2026-1003",
+      "vendor": "Delta Logistics (Synthetic)",
+      "items": [
+        {
+          "sku": "SKU-CABLE-CAT6",
+          "name": "Cat6 Patch Cable Box",
+          "quantity": 50,
+          "unit_price": "100.00",
+          "total": "5000.00"
+        }
+      ],
+      "grand_total": "5000.00"
+    }
+  ],
+  "delivery_receipts": [],
+  "invoices": [
+    {
+      "invoice_id": "INV-2026-3003",
+      "po_id": "PO-2026-1003",
+      "issued_date": "2026-12-24",
+      "items": [
+        {
+          "sku": "SKU-CABLE-CAT6",
+          "quantity_billed": 50,
+          "unit_price": "100.00",
+          "line_total": "6500.00"
+        },
+        {
+          "sku": "SKU-UNKNOWN-999",
+          "quantity_billed": 5,
+          "unit_price": "200.00",
+          "line_total": "1000.00"
+        }
+      ],
+      "grand_total": "7500.00"
+    },
+    {
+      "invoice_id": "INV-2026-3003",
+      "po_id": "PO-2026-9999",
+      "issued_date": "2026-12-24",
+      "items": [
+        {
+          "sku": "SKU-CABLE-CAT6",
+          "quantity_billed": 50,
+          "unit_price": "100.00",
+          "line_total": "5000.00"
+        }
+      ],
+      "grand_total": "5000.00"
+    }
+  ]
+}
