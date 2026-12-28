@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Play, Plus, Workflow } from "lucide-react";
+import { Plus, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Input } from "@/components/ui/input";
+import { MetaballLoader } from "@/components/ui/metaball-loader";
 import {
   Select,
   SelectContent,
@@ -105,33 +106,50 @@ export default function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Collaboration Rooms</h1>
-        <p className="text-sm text-muted-foreground">
-          Launch autonomous 3-agent procurement three-way matching tasks with automatic partner discovery.
-        </p>
-      </div>
+      <BlurFade>
+        <div className="space-y-2">
+          <div className="br-eyebrow">
+            <span className="br-hairline" aria-hidden="true" />
+            <span>Autonomous Execution</span>
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+            Collaboration Rooms
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Launch autonomous 3-agent procurement three-way matching tasks with
+            automatic partner discovery.
+          </p>
+        </div>
+      </BlurFade>
 
       {/* Launcher */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Plus className="h-4 w-4 text-primary" />
-            Launch Autonomous Collaboration
-          </CardTitle>
-          <CardDescription>
-            Atlas discovers an eligible analyst and an independent verifier, delegates work via signed messages, and verifies output before awarding reputation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <BlurFade delay={0.06}>
+        <section className="br-glass-panel p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold flex items-center gap-2">
+              <Plus className="h-4 w-4 text-[var(--br-accent)]" />
+              Launch Autonomous Collaboration
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Atlas discovers an eligible analyst and an independent verifier,
+              delegates work via signed messages, and verifies output before
+              awarding reputation.
+            </p>
+          </div>
+
           <div className="grid gap-3 md:grid-cols-2">
             <Input
+              className="rounded-xl bg-[var(--br-solid)]"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Task title"
             />
-            <Select value={dataset} onValueChange={(v) => v && setDataset(v)} disabled={useCustom}>
-              <SelectTrigger>
+            <Select
+              value={dataset}
+              onValueChange={(v) => v && setDataset(v)}
+              disabled={useCustom}
+            >
+              <SelectTrigger className="rounded-xl bg-[var(--br-solid)]">
                 <SelectValue placeholder="Select synthetic dataset" />
               </SelectTrigger>
               <SelectContent>
@@ -152,56 +170,90 @@ export default function TasksPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Switch checked={useCustom} onCheckedChange={setUseCustom} id="custom-mode" />
-            <label htmlFor="custom-mode" className="text-xs text-muted-foreground cursor-pointer">
+            <Switch
+              checked={useCustom}
+              onCheckedChange={setUseCustom}
+              id="custom-mode"
+            />
+            <label
+              htmlFor="custom-mode"
+              className="text-xs text-muted-foreground cursor-pointer"
+            >
               Customize quantities & unit price (Judge interactive test)
             </label>
           </div>
 
           {useCustom && (
-            <div className="grid gap-3 sm:grid-cols-3 rounded-lg border p-3 bg-muted/30">
+            <div className="br-glass-inset grid gap-3 sm:grid-cols-3 p-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium">PO & Invoice Qty</label>
-                <Input value={poQty} onChange={(e) => setPoQty(e.target.value)} />
+                <Input
+                  className="bg-[var(--br-solid)]"
+                  value={poQty}
+                  onChange={(e) => setPoQty(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-medium">Delivered Qty</label>
-                <Input value={drQty} onChange={(e) => setDrQty(e.target.value)} />
+                <Input
+                  className="bg-[var(--br-solid)]"
+                  value={drQty}
+                  onChange={(e) => setDrQty(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-medium">Unit Price (₹)</label>
-                <Input value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
+                <Input
+                  className="bg-[var(--br-solid)]"
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                />
               </div>
             </div>
           )}
 
-          <Button onClick={() => createMut.mutate()} disabled={createMut.isPending}>
-            <Play className="mr-2 h-4 w-4" />
-            {createMut.isPending ? "Starting..." : "Run 3-Agent Collaboration"}
-          </Button>
-        </CardContent>
-      </Card>
+          <div className="flex items-center gap-4">
+            <InteractiveHoverButton
+              text={
+                createMut.isPending
+                  ? "Starting..."
+                  : "Run 3-Agent Collaboration"
+              }
+              onClick={() => createMut.mutate()}
+              disabled={createMut.isPending}
+              className="br-btn-primary border-transparent text-white"
+            />
+            {createMut.isPending && (
+              <MetaballLoader
+                size={36}
+                className="text-[var(--br-accent)]"
+                label="Launching collaboration"
+              />
+            )}
+          </div>
+        </section>
+      </BlurFade>
 
       {/* Task History */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Workflow className="h-4 w-4 text-primary" />
+      <BlurFade delay={0.12}>
+        <section className="br-glass-panel p-6 space-y-4">
+          <h2 className="text-base font-bold flex items-center gap-2">
+            <Workflow className="h-4 w-4 text-[var(--br-accent)]" />
             Collaboration History
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+          </h2>
           {tasksQ.isLoading ? (
-            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full rounded-2xl" />
           ) : (tasksQ.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-muted-foreground">No collaboration rooms yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No collaboration rooms yet.
+            </p>
           ) : (
-            <div className="divide-y divide-border/60">
+            <div className="divide-y divide-[var(--br-border)]">
               {tasksQ.data?.map((t) => (
                 <Link
                   key={t.id}
                   href={`/tasks/${t.id}`}
-                  className="py-3 flex items-center justify-between gap-4 hover:bg-accent/40 px-2 rounded-md transition-colors"
+                  className="py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--br-sub)]/60 px-3 rounded-xl transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -216,20 +268,27 @@ export default function TasksPage() {
                       >
                         {t.status}
                       </Badge>
-                      <span className="font-medium text-sm truncate">{t.title}</span>
+                      <span className="font-semibold text-sm truncate">
+                        {t.title}
+                      </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Dataset: {t.dataset_name} · Mode: {t.execution_mode} ·{" "}
-                      {t.participants.map((p) => p.display_name).join(", ") || "Discovering..."}
+                      Dataset:{" "}
+                      <span className="font-mono">{t.dataset_name}</span> · Mode:{" "}
+                      <span className="font-mono">{t.execution_mode}</span> ·{" "}
+                      {t.participants.map((p) => p.display_name).join(", ") ||
+                        "Discovering..."}
                     </p>
                   </div>
-                  <span className="text-xs text-primary shrink-0">Open Room →</span>
+                  <span className="text-xs font-semibold text-[var(--br-accent)] shrink-0">
+                    Open Room →
+                  </span>
                 </Link>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </section>
+      </BlurFade>
     </div>
   );
 }

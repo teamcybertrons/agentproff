@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { Button } from "@/components/ui/button";
+import { MetaballLoader } from "@/components/ui/metaball-loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_BASE, api } from "@/lib/api";
 
@@ -24,14 +25,18 @@ export default function TaskRoomPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
   const [liveEvents, setLiveEvents] = useState<string[]>([]);
-  const [tamperCheck, setTamperCheck] = useState<Record<string, unknown> | null>(null);
+  const [tamperCheck, setTamperCheck] = useState<Record<string, unknown> | null>(
+    null
+  );
 
   const taskQ = useQuery({
     queryKey: ["task", id],
     queryFn: () => api.getTask(id),
     refetchInterval: (q) => {
       const st = q.state.data?.status;
-      return st && ["COMPLETED", "FAILED", "CANCELLED"].includes(st) ? false : 1500;
+      return st && ["COMPLETED", "FAILED", "CANCELLED"].includes(st)
+        ? false
+        : 1500;
     },
   });
 
@@ -57,7 +62,8 @@ export default function TaskRoomPage() {
   }, [id, qc]);
 
   const cancelMut = useMutation({
-    mutationFn: () => api.cancelTask(id, "Stopped by human operator from Collaboration Room"),
+    mutationFn: () =>
+      api.cancelTask(id, "Stopped by human operator from Collaboration Room"),
     onSuccess: (task) => {
       qc.invalidateQueries({ queryKey: ["task", id] });
       if (task.status === "CANCELLED") {
@@ -87,7 +93,7 @@ export default function TaskRoomPage() {
     },
   });
 
-  if (taskQ.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (taskQ.isLoading) return <Skeleton className="h-96 w-full rounded-[24px]" />;
   if (taskQ.isError || !taskQ.data) {
     return <div className="text-sm text-destructive">Task not found.</div>;
   }
@@ -111,8 +117,11 @@ export default function TaskRoomPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/tasks" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
+        <Link
+          href="/tasks"
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--br-line)] bg-[var(--br-sub)] px-4 py-2 text-xs font-semibold hover:border-[var(--br-accent)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
           All Rooms
         </Link>
 
@@ -120,22 +129,23 @@ export default function TaskRoomPage() {
           <Button
             variant="destructive"
             size="sm"
+            className="rounded-full px-4"
             onClick={() => cancelMut.mutate()}
             disabled={cancelMut.isPending}
           >
-            <Square className="mr-2 h-4 w-4" />
+            <Square className="mr-2 h-3.5 w-3.5" />
             Stop Task
           </Button>
         )}
       </div>
 
       {/* Header */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+      <BlurFade>
+        <section className="br-glass-panel p-6 space-y-3">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <div className="flex items-center gap-2">
-                <CardTitle className="text-xl">{t.title}</CardTitle>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
                 <Badge
                   variant={
                     t.status === "COMPLETED"
@@ -148,17 +158,32 @@ export default function TaskRoomPage() {
                   {t.status}
                 </Badge>
               </div>
-              <CardDescription className="mt-1">
-                Task ID: <code>{t.id}</code> · Dataset: <code>{t.dataset_name}</code> · Mode:{" "}
-                <code>{t.execution_mode}</code>
-              </CardDescription>
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Task ID: <code className="font-mono">{t.id}</code> · Dataset:{" "}
+                <code className="font-mono">{t.dataset_name}</code> · Mode:{" "}
+                <code className="font-mono">{t.execution_mode}</code>
+              </p>
             </div>
+            {!isTerminal && (
+              <div className="flex items-center gap-2.5 text-xs text-[var(--br-accent)] font-semibold">
+                <MetaballLoader
+                  size={44}
+                  className="text-[var(--br-accent)]"
+                  label="Collaboration in progress"
+                />
+                <span>Live execution…</span>
+              </div>
+            )}
           </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
+
           <p className="text-sm text-muted-foreground">{t.description}</p>
+          {t.failure_reason && (
+            <div className="br-glass-inset p-3 text-xs text-destructive font-medium">
+              Failure: {t.failure_reason}
+            </div>
+          )}
           {t.cancellation_reason && (
-            <div className="text-xs text-destructive font-medium">
+            <div className="br-glass-inset p-3 text-xs text-destructive font-medium">
               Cancelled: {t.cancellation_reason}
             </div>
           )}
@@ -172,49 +197,59 @@ export default function TaskRoomPage() {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </section>
+      </BlurFade>
 
       {/* Discovered Team */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Automatic Discovery & Team</CardTitle>
-          <CardDescription>
-            Partners discovered dynamically by capability, identity, permissions, and owner separation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
+      <section className="br-glass-panel p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-bold">Automatic Discovery & Team</h2>
+          <p className="text-xs text-muted-foreground">
+            Partners discovered dynamically by capability, identity,
+            permissions, and owner separation.
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
           {t.participants.map((p) => (
-            <div key={`${p.agent_id}-${p.role}`} className="rounded-lg border p-3 space-y-1">
+            <div
+              key={`${p.agent_id}-${p.role}`}
+              className="br-glass-inset p-4 space-y-1.5"
+            >
               <div className="flex items-center justify-between">
-                <Link href={`/agents/${p.agent_id}`} className="font-medium text-sm hover:underline">
+                <Link
+                  href={`/agents/${p.agent_id}`}
+                  className="font-semibold text-sm hover:text-[var(--br-accent)] hover:underline"
+                >
                   {p.display_name}
                 </Link>
                 <Badge variant="outline">{p.role}</Badge>
               </div>
-              <div className="text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground font-mono">
                 Score: {p.matching_score.toFixed(3)}
               </div>
-              <p className="text-[11px] text-muted-foreground">{p.selection_reason}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {p.selection_reason}
+              </p>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Signed Agent Messages */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Signed Agent-to-Agent Messages</CardTitle>
-          <CardDescription>
-            Every message is Ed25519 signed, nonce-checked, and verified server-side.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <section className="br-glass-panel p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-bold">Signed Agent-to-Agent Messages</h2>
+          <p className="text-xs text-muted-foreground">
+            Every message is Ed25519 signed, nonce-checked, and verified
+            server-side.
+          </p>
+        </div>
+        <div className="space-y-3">
           {t.messages.map((m) => (
-            <div key={m.id} className="rounded-lg border p-3 space-y-1.5">
+            <div key={m.id} className="br-glass-inset p-4 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <code>{m.sender_id}</code> → <code>{m.recipient_id}</code>
+                <div className="flex items-center gap-2 text-xs font-semibold font-mono">
+                  <span>{m.sender_id}</span> → <span>{m.recipient_id}</span>
                   <Badge variant="secondary">{m.message_type}</Badge>
                 </div>
                 <Badge variant={m.signature_valid ? "default" : "destructive"}>
@@ -222,79 +257,89 @@ export default function TaskRoomPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">{m.action_reason}</p>
-              <pre className="text-[11px] bg-muted/50 p-2 rounded overflow-x-auto">
+              <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto">
                 {JSON.stringify(m.payload, null, 2)}
               </pre>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Independent Verification */}
       {t.verification && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              {t.verification.passed ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              ) : (
-                <XCircle className="h-4 w-4 text-destructive" />
-              )}
-              Independent Verification ({t.verification.verifier_agent_id})
-            </CardTitle>
-            <CardDescription>{t.verification.notes}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="text-xs">
-              Discrepancies found: <strong>{t.verification.discrepancies_found.length}</strong>
-            </div>
-            {t.verification.discrepancies_found.length > 0 && (
-              <pre className="text-[11px] bg-muted/50 p-3 rounded overflow-x-auto">
-                {JSON.stringify(t.verification.discrepancies_found, null, 2)}
-              </pre>
+        <section className="br-glass-panel p-6 space-y-3">
+          <h2 className="text-base font-bold flex items-center gap-2">
+            {t.verification.passed ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            ) : (
+              <XCircle className="h-4 w-4 text-destructive" />
             )}
-          </CardContent>
-        </Card>
+            Independent Verification ({t.verification.verifier_agent_id})
+          </h2>
+          <p className="text-xs text-muted-foreground">{t.verification.notes}</p>
+          <div className="text-xs">
+            Discrepancies found:{" "}
+            <strong>{t.verification.discrepancies_found.length}</strong>
+          </div>
+          {t.verification.discrepancies_found.length > 0 && (
+            <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto">
+              {JSON.stringify(t.verification.discrepancies_found, null, 2)}
+            </pre>
+          )}
+        </section>
       )}
 
       {/* Proof of Collaboration Receipt */}
       {receiptId && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-primary" />
+        <section className="br-glass-panel p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-bold flex items-center gap-2">
+              <FileCheck2 className="h-4 w-4 text-[var(--br-accent)]" />
               Proof of Collaboration Receipt
-            </CardTitle>
-            <CardDescription>
-              Signed provenance receipt binding task inputs, outputs, verification, and reputation events.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => verifyMut.mutate(false)}>
-                Verify Authentic Receipt
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => verifyMut.mutate(true)}>
-                <ShieldAlert className="mr-2 h-4 w-4" />
-                Simulate Tamper Check
-              </Button>
-              <Button size="sm" variant="secondary" onClick={exportReceipt}>
-                <Download className="mr-2 h-4 w-4" />
-                Export JSON
-              </Button>
-            </div>
-            {tamperCheck && (
-              <pre className="text-[11px] bg-muted/50 p-3 rounded overflow-x-auto">
-                {JSON.stringify(tamperCheck, null, 2)}
-              </pre>
-            )}
-            {receiptQ.data && (
-              <pre className="text-[11px] bg-muted/50 p-3 rounded overflow-x-auto max-h-64">
-                {JSON.stringify(receiptQ.data, null, 2)}
-              </pre>
-            )}
-          </CardContent>
-        </Card>
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Signed provenance receipt binding task inputs, outputs,
+              verification, and reputation events.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              className="br-btn-primary rounded-full"
+              onClick={() => verifyMut.mutate(false)}
+            >
+              Verify Authentic Receipt
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => verifyMut.mutate(true)}
+            >
+              <ShieldAlert className="mr-2 h-4 w-4" />
+              Simulate Tamper Check
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="rounded-full"
+              onClick={exportReceipt}
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Export JSON
+            </Button>
+          </div>
+          {tamperCheck && (
+            <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto">
+              {JSON.stringify(tamperCheck, null, 2)}
+            </pre>
+          )}
+          {receiptQ.data && (
+            <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto max-h-64">
+              {JSON.stringify(receiptQ.data, null, 2)}
+            </pre>
+          )}
+        </section>
       )}
     </div>
   );

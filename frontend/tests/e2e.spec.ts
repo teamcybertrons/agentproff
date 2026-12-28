@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("AgentProof Full UI & Responsive Audit", () => {
-  test("desktop: all routes, agent registration, live task, receipt verify, security arena, control center", async ({
+test.describe("AgentProof Liquid Glass E2E & Responsive Audit", () => {
+  test("desktop: theme toggle persistence, all routes, agent registration, live task, receipt verify, security arena, control center", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -15,12 +15,18 @@ test.describe("AgentProof Full UI & Responsive Audit", () => {
       }
     });
 
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Network Feed
+    // 1. Network Feed & Intro skip/completion + Theme persistence
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Network Feed" })).toBeVisible();
-    await expect(page.getByText("ollama")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: /Trust the/i })).toBeVisible();
+    await expect(page.getByText("Verified Collaborations").first()).toBeVisible();
+
+    const toggleBtn = page.getByRole("button", { name: /Switch to (light|dark) theme/i });
+    await toggleBtn.click();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /Trust the/i })).toBeVisible();
 
     // 2. Discover Agents + Registration + Profile
     await page.goto("/agents");
@@ -36,7 +42,7 @@ test.describe("AgentProof Full UI & Responsive Audit", () => {
     await page.goto("/agents/agent-nova");
     await expect(page.getByText("Ed25519 Public Signing Key")).toBeVisible();
 
-    // 3. Collaboration Room (Live Ollama 3-agent collaboration + Receipt Tamper Check)
+    // 3. Collaboration Room (Live 3-agent collaboration + Receipt Tamper Check)
     await page.goto("/tasks");
     await page.getByRole("button", { name: /Run 3-Agent Collaboration/i }).click();
     await expect(page).toHaveURL(/\/tasks\/task-/);
@@ -68,16 +74,24 @@ test.describe("AgentProof Full UI & Responsive Audit", () => {
     expect(failedResponses).toEqual([]);
   });
 
-  test("tablet and mobile responsive layouts remain usable", async ({ page }) => {
-    for (const vp of [
+  test("all 7 responsive viewports have zero horizontal overflow", async ({ page }) => {
+    const viewports = [
+      { width: 1920, height: 1080 },
+      { width: 1440, height: 900 },
+      { width: 1280, height: 720 },
+      { width: 1024, height: 768 },
       { width: 768, height: 1024 },
       { width: 390, height: 844 },
-    ]) {
+      { width: 360, height: 800 },
+    ];
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Network Feed" })).toBeVisible();
-      await page.goto("/security");
-      await expect(page.getByRole("heading", { name: "Security Arena" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(overflow, `Horizontal overflow at ${vp.width}x${vp.height}`).toBe(false);
     }
   });
 });
