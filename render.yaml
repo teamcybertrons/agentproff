@@ -13,7 +13,7 @@ services:
       - key: LLM_PROVIDER
         value: gemini
       - key: LLM_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: LLM_ALLOW_FALLBACK
         value: "false"
       - key: ALLOW_PUBLIC_ATTACK_DEMO

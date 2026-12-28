@@ -36,6 +36,7 @@ from app.models.entities import (
     VerificationResult,
 )
 from app.orchestration.runner import (
+    TaskAlreadyTerminalError,
     load_synthetic_dataset,
     request_task_cancellation,
     schedule_task_execution,
@@ -367,6 +368,7 @@ async def create_task(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    settings = get_settings()
     task_id = f"task-{uuid.uuid4().hex[:10]}"
     task = Task(
         id=task_id,
@@ -376,6 +378,7 @@ async def create_task(
         dataset_name=payload.dataset_name,
         input_payload=dataset,
         input_hash=sha256_hex(dataset),
+        execution_mode=f"pending:{settings.llm_provider}",
         status="CREATED",
     )
     db.add(task)
@@ -414,6 +417,8 @@ async def cancel_task(
 ) -> TaskOut:
     try:
         task = await request_task_cancellation(db, task_id, payload.reason)
+    except TaskAlreadyTerminalError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return await _serialize_task(db, task)

@@ -58,39 +58,49 @@ def schedule_task_execution(task_id: str) -> None:
     bg.add_done_callback(lambda _: _running_tasks.pop(task_id, None))
 
 
+class TaskAlreadyTerminalError(ValueError):
+    """Raised when attempting to cancel a task that is already COMPLETED or FAILED."""
+
+
 async def request_task_cancellation(db: AsyncSession, task_id: str, reason: str) -> Task:
-    """Perform real backend cancellation: flag, cancel asyncio task, persist state, emit audit."""
+    """Perform atomic backend cancellation: flag, cancel asyncio task, persist CANCELLED, emit audit."""
     task = await db.scalar(select(Task).where(Task.id == task_id))
     if task is None:
         raise ValueError(f"Task '{task_id}' not found")
 
-    if TaskStatus(task.status) in TERMINAL_STATES:
+    if task.status == TaskStatus.CANCELLED.value:
         return task
+    if TaskStatus(task.status) in {TaskStatus.COMPLETED, TaskStatus.FAILED}:
+        raise TaskAlreadyTerminalError(
+            f"Task '{task_id}' is already {task.status} and cannot be cancelled."
+        )
 
     _cancel_flags.add(task_id)
     if task.status != TaskStatus.CANCELLING.value:
         task.status = transition_status(task.status, TaskStatus.CANCELLING)
         task.cancellation_reason = reason
-        await db.flush()
+        await db.commit()
 
     bg = _running_tasks.get(task_id)
     if bg is not None and not bg.done():
         bg.cancel()
 
-    task.status = transition_status(task.status, TaskStatus.CANCELLED)
-    task.completed_at = datetime.now(UTC)
-    db.add(
-        AuditEvent(
-            id=f"aud-{uuid.uuid4().hex[:12]}",
-            actor_type="HUMAN",
-            actor_id="human-operator",
-            action="TASK_CANCELLED",
-            target_type="task",
-            target_id=task_id,
-            details={"reason": reason},
+    await db.refresh(task)
+    if task.status == TaskStatus.CANCELLING.value:
+        task.status = transition_status(task.status, TaskStatus.CANCELLED)
+        task.completed_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                id=f"aud-{uuid.uuid4().hex[:12]}",
+                actor_type="HUMAN",
+                actor_id="human-operator",
+                action="TASK_CANCELLED",
+                target_type="task",
+                target_id=task_id,
+                details={"reason": reason},
+            )
         )
-    )
-    await db.commit()
+        await db.commit()
     await event_bus.publish(
         task_id, "task_cancelled", {"status": task.status, "reason": reason}
     )
@@ -170,8 +180,25 @@ async def _execute_task_safe(task_id: str) -> None:
     except Exception as exc:  # noqa: BLE001
         async with async_session_factory() as db:
             task = await db.scalar(select(Task).where(Task.id == task_id))
-            if task and TaskStatus(task.status) not in TERMINAL_STATES:
+            if task is None:
+                return
+            # Never overwrite an active or completed cancellation with FAILED
+            if task_id in _cancel_flags or task.status in {
+                TaskStatus.CANCELLING.value,
+                TaskStatus.CANCELLED.value,
+            }:
+                if task.status != TaskStatus.CANCELLED.value:
+                    if task.status != TaskStatus.CANCELLING.value:
+                        task.status = transition_status(task.status, TaskStatus.CANCELLING)
+                    task.status = transition_status(task.status, TaskStatus.CANCELLED)
+                    task.completed_at = datetime.now(UTC)
+                    await db.commit()
+                await event_bus.publish(task_id, "task_cancelled", {"status": "CANCELLED"})
+                return
+            if TaskStatus(task.status) not in TERMINAL_STATES:
+                settings = get_settings()
                 task.status = transition_status(task.status, TaskStatus.FAILED)
+                task.execution_mode = f"failed:{settings.llm_provider}"
                 task.failure_reason = str(exc)
                 task.completed_at = datetime.now(UTC)
                 await db.commit()

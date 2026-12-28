@@ -45,10 +45,15 @@ export default function HumanControlPage() {
 
   const cancelMut = useMutation({
     mutationFn: (taskId: string) => api.cancelTask(taskId, "Emergency stop from Control Center"),
-    onSuccess: () => {
+    onSuccess: (task) => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
-      toast.warning("Task stopped on backend");
+      if (task.status === "CANCELLED") {
+        toast.warning("Task stopped on backend (CANCELLED)");
+      } else {
+        toast.info(`Task status: ${task.status}`);
+      }
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const activeTasks = (tasksQ.data ?? []).filter(

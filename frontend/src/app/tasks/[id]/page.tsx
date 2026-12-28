@@ -58,9 +58,13 @@ export default function TaskRoomPage() {
 
   const cancelMut = useMutation({
     mutationFn: () => api.cancelTask(id, "Stopped by human operator from Collaboration Room"),
-    onSuccess: () => {
-      toast.warning("Task cancelled by human operator");
+    onSuccess: (task) => {
       qc.invalidateQueries({ queryKey: ["task", id] });
+      if (task.status === "CANCELLED") {
+        toast.warning("Task stopped on backend (CANCELLED)");
+      } else {
+        toast.info(`Task status: ${task.status}`);
+      }
     },
     onError: (err: Error) => toast.error(err.message),
   });

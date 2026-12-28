@@ -1,4 +1,4 @@
-"""Provider-independent LLM adapter with strict production erroring and labeled dev fallback."""
+"""Provider-independent LLM adapter with strict production erroring, retry policy, and metrics."""
 
 import asyncio
 import time
@@ -8,6 +8,8 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+
+GEMINI_RECOMMENDED_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
 
 class LLMProviderError(RuntimeError):
@@ -33,6 +35,18 @@ class LLMResponse:
             "eval_count": self.eval_count,
             "fallback_reason": self.fallback_reason,
         }
+
+
+def _is_non_retryable_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(code in msg for code in ("401", "403", "api_key_invalid", "permission_denied"))
+
+
+def _sanitize_error(exc: Exception) -> str:
+    msg = str(exc).replace("\n", " ").strip()
+    if len(msg) > 280:
+        msg = msg[:277] + "..."
+    return f"{type(exc).__name__}: {msg}"
 
 
 async def generate_agent_reasoning(
@@ -85,9 +99,11 @@ async def generate_agent_reasoning(
                     settings.llm_timeout_seconds,
                 )
             raise LLMProviderError(f"Unsupported LLM_PROVIDER: {provider}")
-        except (TimeoutError, httpx.HTTPError, Exception) as exc:
-            last_error = f"{type(exc).__name__}: {exc}"
-            if attempt >= settings.llm_max_retries:
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            last_error = _sanitize_error(exc)
+            if _is_non_retryable_error(exc) or attempt >= settings.llm_max_retries:
                 if not allow_fallback:
                     raise LLMProviderError(
                         f"Live AI provider '{provider}' failed and fallback is disabled: {last_error}"
@@ -170,21 +186,32 @@ async def _call_gemini(
 
     t0 = time.perf_counter()
 
-    def _sync_call() -> str:
+    def _sync_call(target_model: str) -> str:
         client = genai.Client(api_key=api_key)
         resp = client.models.generate_content(
-            model=model,
+            model=target_model,
             contents=f"{system_prompt}\n\n{user_prompt}",
         )
         return (resp.text or "").strip()
 
-    text = await asyncio.wait_for(asyncio.to_thread(_sync_call), timeout=timeout)
+    active_model = model
+    try:
+        text = await asyncio.wait_for(asyncio.to_thread(_sync_call, active_model), timeout=timeout)
+    except Exception as exc:
+        if "404" in str(exc) and "no longer available" in str(exc).lower() and active_model != GEMINI_RECOMMENDED_FALLBACK_MODEL:
+            active_model = GEMINI_RECOMMENDED_FALLBACK_MODEL
+            text = await asyncio.wait_for(
+                asyncio.to_thread(_sync_call, active_model), timeout=timeout
+            )
+        else:
+            raise
+
     if not text:
         raise ValueError("Empty Gemini response")
     return LLMResponse(
         content=text,
         provider="gemini",
-        model=model,
+        model=active_model,
         is_fallback=False,
         latency_ms=int((time.perf_counter() - t0) * 1000),
     )
