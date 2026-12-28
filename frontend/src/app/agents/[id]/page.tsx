@@ -10,6 +10,7 @@ import { BlurFade } from "@/components/ui/blur-fade";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { formatEventLabel } from "@/lib/format";
 
 export default function AgentProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -193,29 +194,29 @@ export default function AgentProfilePage() {
               No reputation events recorded yet.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--br-border)]">
+            <div className="space-y-2.5">
               {repQ.data?.events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="py-3 flex items-center justify-between gap-4"
+                  className="br-glass-inset px-4 py-3.5 flex items-center justify-between gap-4"
                 >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <Badge
                         variant={ev.delta >= 0 ? "default" : "destructive"}
                       >
                         {ev.delta >= 0 ? `+${ev.delta}` : ev.delta}
                       </Badge>
                       <span className="text-sm font-semibold">
-                        {ev.event_type}
+                        {formatEventLabel(ev.event_type)}
                       </span>
-                      <span className="text-xs text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         ({ev.score_before} → {ev.score_after})
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">{ev.reason}</p>
                   </div>
-                  <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                  <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
                     {new Date(ev.created_at).toLocaleString()}
                   </span>
                 </div>

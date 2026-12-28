@@ -248,12 +248,12 @@ export default function TasksPage() {
               No collaboration rooms yet.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--br-border)]">
+            <div className="space-y-2.5">
               {tasksQ.data?.map((t) => (
                 <Link
                   key={t.id}
                   href={`/tasks/${t.id}`}
-                  className="py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--br-sub)]/60 px-3 rounded-xl transition-colors"
+                  className="br-glass-inset px-4 py-3.5 flex items-center justify-between gap-4 hover:border-[var(--br-accent)] transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

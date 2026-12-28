@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { MetaballLoader } from "@/components/ui/metaball-loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_BASE, api } from "@/lib/api";
+import { formatAgentLabel, formatEventLabel } from "@/lib/format";
 
 export default function TaskRoomPage() {
   const { id } = useParams<{ id: string }>();
@@ -246,20 +247,27 @@ export default function TaskRoomPage() {
         </div>
         <div className="space-y-3">
           {t.messages.map((m) => (
-            <div key={m.id} className="br-glass-inset p-4 space-y-2">
+            <div key={m.id} className="br-glass-inset p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2 text-xs font-semibold font-mono">
-                  <span>{m.sender_id}</span> → <span>{m.recipient_id}</span>
-                  <Badge variant="secondary">{m.message_type}</Badge>
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <span>{formatAgentLabel(m.sender_id)}</span>
+                  <span className="text-muted-foreground">→</span>
+                  <span>{formatAgentLabel(m.recipient_id)}</span>
+                  <Badge variant="secondary">{formatEventLabel(m.message_type)}</Badge>
                 </div>
                 <Badge variant={m.signature_valid ? "default" : "destructive"}>
                   {m.signature_valid ? "Ed25519 Verified" : "Invalid Signature"}
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground">{m.action_reason}</p>
-              <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto">
-                {JSON.stringify(m.payload, null, 2)}
-              </pre>
+              <p className="text-xs text-muted-foreground leading-relaxed">{m.action_reason}</p>
+              <details className="text-xs">
+                <summary className="cursor-pointer font-semibold text-[var(--br-accent)] select-none">
+                  View Signed Payload
+                </summary>
+                <pre className="mt-2 text-[11px] bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto">
+                  {JSON.stringify(m.payload, null, 2)}
+                </pre>
+              </details>
             </div>
           ))}
         </div>
@@ -335,9 +343,14 @@ export default function TaskRoomPage() {
             </pre>
           )}
           {receiptQ.data && (
-            <pre className="text-[11px] font-mono bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto max-h-64">
-              {JSON.stringify(receiptQ.data, null, 2)}
-            </pre>
+            <details className="text-xs">
+              <summary className="cursor-pointer font-semibold text-[var(--br-accent)] select-none">
+                View Raw Signed Receipt JSON
+              </summary>
+              <pre className="mt-2 text-[11px] bg-[var(--br-solid)] p-3 rounded-xl border border-[var(--br-border)] overflow-x-auto max-h-64">
+                {JSON.stringify(receiptQ.data, null, 2)}
+              </pre>
+            </details>
           )}
         </section>
       )}

@@ -11,6 +11,7 @@ import { OriginButton } from "@/components/ui/origin-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatsBento } from "@/components/ui/stats-bento";
 import { api } from "@/lib/api";
+import { formatEventLabel } from "@/lib/format";
 
 export default function NetworkFeedPage() {
   const router = useRouter();
@@ -159,14 +160,14 @@ export default function NetworkFeedPage() {
               </Link>
             </div>
           ) : (
-            <div className="divide-y divide-[var(--br-border)]">
-              {feedQ.data?.map((item) => (
+            <div className="space-y-2.5">
+              {feedQ.data?.slice(0, 10).map((item) => (
                 <div
                   key={item.id}
-                  className="py-3.5 flex items-start justify-between gap-4"
+                  className="br-glass-inset px-4 py-3.5 flex items-start justify-between gap-4"
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <Badge
                         variant={
                           item.kind === "SECURITY"
@@ -176,18 +177,21 @@ export default function NetworkFeedPage() {
                               : "default"
                         }
                       >
-                        {item.kind}
+                        {formatEventLabel(item.kind)}
                       </Badge>
                       <span className="font-semibold text-sm truncate">
                         {item.title}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       {item.summary}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                    {new Date(item.timestamp).toLocaleTimeString()}
+                  <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums pt-0.5">
+                    {new Date(item.timestamp).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
                 </div>
               ))}
