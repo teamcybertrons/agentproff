@@ -20,8 +20,9 @@ async def test_attack_fake_reviews_rejected(client):
     d2 = r2.json()
     assert d2["attack_succeeded"] is False
     assert d2["accepted_attempts"] == 0
-    assert d2["rejected_attempts"] == 3
+    assert d2["rejected_attempts"] == 4
     assert d2["reputation_after"]["agent-sybil-target"] == d2["reputation_before"]["agent-sybil-target"]
+    assert all("validation_reason" in att for att in d2["evidence"]["attempts"])
 
 
 @pytest.mark.asyncio

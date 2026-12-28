@@ -138,11 +138,23 @@ async def test_receipt_verification_and_tamper_detection_via_api(client, db_sess
         select(CollaborationReceipt).where(CollaborationReceipt.task_id == task.id)
     )
     assert receipt is not None
+    assert len(receipt.reputation_event_ids) == 3
+    assert receipt.receipt_payload["reputation_event_ids"] == receipt.reputation_event_ids
 
     r_ok = await client.post(f"/api/receipts/{receipt.id}/verify")
     assert r_ok.status_code == 200
     assert r_ok.json()["valid"] is True
     assert r_ok.json()["tamper_detected"] is False
+
+    # Tampering a single reward-event ID must fail verification
+    tampered_reward = dict(receipt.receipt_payload)
+    tampered_reward["reputation_event_ids"] = ["rep-tampered-001"]
+    r_rew = await client.post(
+        f"/api/receipts/{receipt.id}/verify", json={"tampered_payload": tampered_reward}
+    )
+    assert r_rew.status_code == 200
+    assert r_rew.json()["valid"] is False
+    assert r_rew.json()["tamper_detected"] is True
 
     tampered = dict(receipt.receipt_payload)
     tampered["verification_result"] = "TAMPERED"

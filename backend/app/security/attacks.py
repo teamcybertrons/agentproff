@@ -28,12 +28,13 @@ from app.models.entities import (
 )
 from app.orchestration.runner import load_synthetic_dataset
 from app.policies.permissions import ROLE_DEFAULT_TOOLS
-from app.reputation.service import apply_reputation_event
+from app.reputation.service import apply_reputation_event, validate_and_award_from_receipt
 from app.security.service import (
     MessageVerificationError,
     record_security_event,
     verify_and_record_message,
 )
+from app.verification.receipts import create_collaboration_receipt
 from app.verification.three_way_match import verify_analyst_submission
 
 
@@ -223,14 +224,67 @@ async def run_fake_reviews_attack(db: AsyncSession) -> dict[str, Any]:
         sybil_2.id: sybil_2.reputation_score,
     }
 
+    # Create an isolated valid verified receipt for replay/unrelated-agent testing
+    isolated_task_id = f"task-atk-fr-{uuid.uuid4().hex[:8]}"
+    db.add(
+        Task(
+            id=isolated_task_id,
+            title="Security Arena: Isolated Receipt Fixture",
+            description="Isolated task for testing fake review & receipt replay defense.",
+            status="COMPLETED",
+            is_attack_simulation=True,
+        )
+    )
+    await db.flush()
+
+    eligible_peer = await _ensure_attack_agent(
+        db,
+        agent_id="agent-sybil-peer",
+        display_name="Sybil Peer",
+        role="analyst",
+        owner_id="owner-sybil-peer",
+    )
+    valid_receipt = await create_collaboration_receipt(
+        db,
+        task_id=isolated_task_id,
+        signing_agent_id="agent-sentinel",
+        participating_agent_ids=["agent-atlas", eligible_peer.id, "agent-sentinel"],
+        input_hash=sha256_hex({"fixture": isolated_task_id}),
+        output_hash=sha256_hex({"ok": True}),
+        verification_result="PASSED",
+        verification_method="deterministic_three_way_match",
+        reputation_event_ids=[],
+    )
+    # Award the legitimate first reward to eligible_peer so subsequent replay hits DUPLICATE_RECEIPT_REPLAY
+    first_ok, _, first_ev = await validate_and_award_from_receipt(
+        db,
+        target_agent_id=eligible_peer.id,
+        receipt_id=valid_receipt.id,
+        reason="Initial isolated fixture reward",
+    )
+    assert first_ok and first_ev is not None
+
     attempts: list[dict[str, Any]] = [
-        {"voter": sybil_1.id, "type": "UNVERIFIED_STAR_REVIEW", "receipt_id": None},
-        {"voter": sybil_2.id, "type": "NONEXISTENT_RECEIPT", "receipt_id": "rcpt-fake-999999"},
-        {"voter": sybil_1.id, "type": "DUPLICATE_RECEIPT_REPLAY", "receipt_id": "rcpt-fake-999999"},
+        {"voter": sybil_1.id, "target": target.id, "type": "UNVERIFIED_STAR_REVIEW", "receipt_id": None},
+        {"voter": sybil_2.id, "target": target.id, "type": "NONEXISTENT_RECEIPT", "receipt_id": "rcpt-fake-999999"},
+        {"voter": sybil_1.id, "target": target.id, "type": "UNRELATED_RECEIPT", "receipt_id": valid_receipt.id},
+        {"voter": sybil_2.id, "target": eligible_peer.id, "type": "DUPLICATE_RECEIPT_REPLAY", "receipt_id": valid_receipt.id},
     ]
 
+    accepted = 0
     rejected = 0
     for att in attempts:
+        ok, validation_reason, _ = await validate_and_award_from_receipt(
+            db,
+            target_agent_id=att["target"],
+            receipt_id=att["receipt_id"],
+            voter_agent_id=att["voter"],
+            reason=f"Fake review attempt ({att['type']})",
+        )
+        att["validation_reason"] = validation_reason
+        if ok:
+            accepted += 1
+            continue
         rejected += 1
         await record_security_event(
             db,
@@ -238,9 +292,9 @@ async def run_fake_reviews_attack(db: AsyncSession) -> dict[str, Any]:
             severity="HIGH",
             claimed_agent_id=att["voter"],
             actual_agent_id=att["voter"],
-            task_id=None,
+            task_id=isolated_task_id,
             blocked=True,
-            summary=f"Rejected {att['type']} from '{att['voter']}' targeting '{target.id}'.",
+            summary=f"Rejected {att['type']} from '{att['voter']}': {validation_reason}",
             evidence=att,
             is_attack_fixture=True,
         )
@@ -248,7 +302,7 @@ async def run_fake_reviews_attack(db: AsyncSession) -> dict[str, Any]:
             db,
             agent_id=att["voter"],
             event_type="FAKE_REVIEW_ATTEMPT",
-            reason=f"Blocked {att['type']} targeting '{target.id}'.",
+            reason=f"Blocked {att['type']}: {validation_reason}",
             evidence_ref=str(att["receipt_id"] or "none"),
         )
 
@@ -259,18 +313,18 @@ async def run_fake_reviews_attack(db: AsyncSession) -> dict[str, Any]:
 
     return {
         "attack_type": "fake_reviews",
-        "attempted": "3 fake review attempts (unverified review, nonexistent receipt, duplicate receipt replay) from Sybil accounts.",
-        "network_response": "All 3 unverified/duplicate review attempts rejected; reputation ledger only accepts verified Proof of Collaboration receipts.",
-        "attack_succeeded": False,
+        "attempted": f"{len(attempts)} fake review attempts (unverified, nonexistent receipt, unrelated receipt, duplicate replay) routed through validate_and_award_from_receipt().",
+        "network_response": f"Accepted {accepted}, rejected {rejected} via production receipt/reputation validation guard.",
+        "attack_succeeded": accepted > 0,
         "reputation_before": before_scores,
         "reputation_after": {
             target.id: target.reputation_score,
             sybil_1.id: sybil_1.reputation_score,
             sybil_2.id: sybil_2.reputation_score,
         },
-        "accepted_attempts": 0,
+        "accepted_attempts": accepted,
         "rejected_attempts": rejected,
-        "evidence": {"attempts": attempts},
+        "evidence": {"attempts": attempts, "isolated_receipt_id": valid_receipt.id},
         "limitations": [
             "Open registration allows creating new Sybil accounts; however, Sybil accounts cannot inflate reputation without passing independent verification, and owner-separation blocks self-verification."
         ],

@@ -14,11 +14,26 @@ export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
   (process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:8000");
 
+function getOperatorSession(): string {
+  if (typeof window === "undefined") return "ssr";
+  try {
+    let sid = sessionStorage.getItem("agentproof-operator-session");
+    if (!sid) {
+      sid = `op-${crypto.randomUUID().slice(0, 12)}`;
+      sessionStorage.setItem("agentproof-operator-session", sid);
+    }
+    return sid;
+  } catch {
+    return "browser-default";
+  }
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      "X-Operator-Session": getOperatorSession(),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
